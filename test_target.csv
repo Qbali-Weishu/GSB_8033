@@ -1,0 +1,7 @@
+客户ID,客户名称,联系电话,邮箱地址,所在城市,合作状态
+1001,张三,13800138001,zhangsan@example.com,北京,活跃
+1002,李四,13900139002,lisinew@example.com,上海,活跃
+1003,王五,13800138003,wangwu@example.com,广州,活跃
+1004,赵六,13800138004,zhaoliu@example.com,北京,活跃
+1006,孙八,13800138006,sunba@example.com,成都,活跃
+1007,周九,13800138007,zhoujiu@example.com,武汉,新客户
