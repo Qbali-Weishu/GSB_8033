@@ -11,17 +11,35 @@ from pathlib import Path
 def read_file(file_path):
     """
     读取CSV或Excel文件
+    
+    参数:
+        file_path: 文件路径
+    
+    返回:
+        DataFrame
+    
+    说明:
+        - 如果文件有后缀名，根据后缀名判断格式
+        - 如果文件没有后缀名，默认使用CSV格式
     """
     file_path = Path(file_path)
     if not file_path.exists():
         raise FileNotFoundError(f"文件不存在: {file_path}")
     
-    if file_path.suffix.lower() == '.csv':
+    suffix = file_path.suffix.lower()
+    
+    # 如果没有后缀名，默认使用CSV格式
+    if not suffix:
+        print(f"文件 '{file_path}' 没有后缀名，默认使用CSV格式读取")
         return pd.read_csv(file_path)
-    elif file_path.suffix.lower() in ['.xlsx', '.xls']:
+    elif suffix == '.csv':
+        return pd.read_csv(file_path)
+    elif suffix in ['.xlsx', '.xls']:
         return pd.read_excel(file_path)
     else:
-        raise ValueError(f"不支持的文件格式: {file_path.suffix}")
+        # 对于不认识的后缀名，尝试用CSV格式读取
+        print(f"文件 '{file_path}' 的后缀名 '{suffix}' 不被识别，尝试使用CSV格式读取")
+        return pd.read_csv(file_path)
 
 
 def write_file(df, file_path, format_type=None):
@@ -39,12 +57,17 @@ def write_file(df, file_path, format_type=None):
     # 确定输出格式
     if format_type is None:
         suffix = file_path.suffix.lower()
+        # 如果没有后缀名，默认使用CSV格式
+        if not suffix:
+            suffix = '.csv'
     elif format_type == 'csv':
         suffix = '.csv'
     elif format_type == 'excel':
         suffix = '.xlsx'
     else:
-        raise ValueError(f"不支持的输出格式: {format_type}")
+        # 默认使用CSV格式
+        print(f"不支持的输出格式 '{format_type}'，默认使用CSV格式")
+        suffix = '.csv'
     
     # 调整文件路径的后缀
     output_path = file_path.with_suffix(suffix)
@@ -54,7 +77,8 @@ def write_file(df, file_path, format_type=None):
     elif suffix in ['.xlsx', '.xls']:
         df.to_excel(output_path, index=False)
     else:
-        raise ValueError(f"不支持的文件格式: {suffix}")
+        # 默认使用CSV格式
+        df.to_csv(output_path, index=False, encoding='utf-8-sig')
     
     print(f"已写入: {output_path}")
 
@@ -82,9 +106,30 @@ def check_duplicates(df, primary_key, file_name):
         error_msg += f"重复详情:\n"
         
         for key, count in duplicate_values.items():
-            error_msg += f"  - 主键值 '{key}' 出现了 {count} 次\n"
+            # 获取该主键值的所有行的索引（行号，从1开始计数，包括表头行）
+            # DataFrame的索引是从0开始的，所以实际文件行号是索引 + 2（因为表头是第1行）
+            row_indices = duplicates[duplicates[primary_key] == key].index.tolist()
+            # 转换为文件行号（从1开始，表头是第1行，数据从第2行开始）
+            row_numbers = [idx + 2 for idx in row_indices]
+            
+            error_msg += f"  - 主键值 '{key}' 出现了 {count} 次，位于行号: {row_numbers}\n"
         
         raise ValueError(error_msg)
+
+
+def format_value(val):
+    """
+    格式化值，将NaN替换为空字符串
+    
+    参数:
+        val: 要格式化的值
+    
+    返回:
+        格式化后的值
+    """
+    if pd.isna(val):
+        return ""
+    return val
 
 
 def compare_files(
@@ -189,15 +234,19 @@ def compare_files(
             base_val = base_row[col]
             target_val = target_row[col]
             
+            # 格式化值，将NaN替换为空字符串
+            formatted_base_val = format_value(base_val)
+            formatted_target_val = format_value(target_val)
+            
             # 检查是否有差异
             if pd.isna(base_val) and pd.isna(target_val):
                 continue  # 都是NaN，视为相同
             elif pd.isna(base_val) or pd.isna(target_val):
                 has_diff = True
-                diff_details[f"{col}"] = f"{base_val} -> {target_val}"
+                diff_details[f"{col}"] = f"{formatted_base_val} -> {formatted_target_val}"
             elif base_val != target_val:
                 has_diff = True
-                diff_details[f"{col}"] = f"{base_val} -> {target_val}"
+                diff_details[f"{col}"] = f"{formatted_base_val} -> {formatted_target_val}"
         
         if has_diff:
             # 构建修改后的行，仅包含主键和变化详情
